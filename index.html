@@ -139,9 +139,9 @@ body.opened #music{opacity:1;transform:none}
 @keyframes eq{from{transform:scaleY(.25)}to{transform:scaleY(1)}}
 
 /* ---------- main ---------- */
-main{overflow:hidden;width:100%;opacity:0;transform:scale(1.06);transition:opacity 1.4s ease,transform 1.8s cubic-bezier(.2,.8,.2,1)}
+main{--sec-y:clamp(40px,5svh,64px);overflow:hidden;width:100%;opacity:0;transform:scale(1.06);transition:opacity 1.4s ease,transform 1.8s cubic-bezier(.2,.8,.2,1)}
 body.opened main{opacity:1;transform:none}
-section{position:relative;overflow-x:clip;padding:12svh clamp(16px,6vw,24px);display:grid;justify-items:center;text-align:center}
+section{position:relative;overflow-x:clip;padding:var(--sec-y) clamp(16px,6vw,24px);display:grid;justify-items:center;text-align:center}
 .paused *{animation-play-state:paused!important}
 h2{font:600 clamp(26px,7.4vw,40px)/1.15 var(--disp);letter-spacing:.03em;color:var(--em);margin:0 0 6px}
 .sub{font:italic 500 19px/1.4 var(--serif);color:var(--gold);margin:0 0 26px}
@@ -328,7 +328,7 @@ body.opened .seq{animation:lt 1s ease forwards;animation-delay:var(--d)}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 
 /* closing */
-#close{padding-bottom:16svh}
+#close{padding-bottom:calc(var(--sec-y) + 56px)}
 #close .lanterns{position:relative;height:110px;width:min(90vw,420px);margin-bottom:6px}
 #close .lan{top:0}
 .cl-h{font:600 clamp(19px,5.4vw,27px)/1.35 var(--disp);color:var(--em);margin:14px auto 12px;max-width:380px}
