@@ -208,6 +208,8 @@ body.opened .seq{animation:lt 1s ease forwards;animation-delay:var(--d)}
 .hand.hide,.sd.done .hand{display:none;animation:none}
 .sd.autopull .hand{animation:none;opacity:1;transform:translateY(calc(var(--p) * var(--ph)))}
 .sd.autopull .tassel{animation:none}
+/* while it opens itself, and once open, touches pass through so swipes scroll the page */
+.sd.autopull .tassel,.sd.done .tassel{pointer-events:none}
 @keyframes pull{0%{transform:translateY(0);opacity:0}15%{opacity:1}60%{transform:translateY(70px);opacity:1}85%,100%{transform:translateY(70px);opacity:0}}
 .pullhint{font:500 14px/1.3 var(--sans);color:var(--muted);margin:150px 0 0;transition:opacity .4s}
 .sd.done .pullhint{opacity:0}
@@ -930,24 +932,29 @@ $$('main section').forEach(s=>secIO.observe(s));
 const sd=$('#sd'),tassel=$('#tassel'),handEl=$('#hand');let P=0,unrolled=false;
 const phPx=()=>$('.sdmask').offsetHeight;
 const setP=p=>{P=Math.max(0,Math.min(1,p));sd.style.setProperty('--p',P.toFixed(4))};
-function animateP(to,ms,cb){const from=P,st=performance.now();const f=t=>{const k=Math.min(1,(t-st)/ms),e=1-(1-k)**3;setP(from+(to-from)*e);if(k<1)requestAnimationFrame(f);else cb&&cb()};requestAnimationFrame(f)}
-function finishUnroll(){if(unrolled)return;unrolled=true;sd.classList.add('done');handEl.classList.add('hide');animateP(1,1400*(1-P)+200,burst)}
-let dragY=null,startP=0,moved=false;
-tassel.addEventListener('pointerdown',e=>{if(unrolled)return;sd.classList.remove('autopull');dragY=e.clientY;startP=P;moved=false;tassel.setPointerCapture(e.pointerId);handEl.classList.add('hide')});
-tassel.addEventListener('pointermove',e=>{if(dragY===null)return;const dy=e.clientY-dragY;if(Math.abs(dy)>4)moved=true;setP(startP+dy/phPx())});
-const up=()=>{if(dragY===null)return;dragY=null;if(!moved||P>.18)finishUnroll();else animateP(0,300)};
+// only one thing moves the scroll at a time: each new animation or drag cancels the previous one
+let animId=0;
+const easeOut=k=>1-(1-k)**3,easeIO=k=>k<.5?4*k*k*k:1-(-2*k+2)**3/2;
+function animateP(to,ms,ease=easeOut){
+  const id=++animId,from=P,st=performance.now();
+  return new Promise(res=>{const f=t=>{if(id!==animId)return res(false);const k=Math.max(0,Math.min(1,(t-st)/ms));setP(from+(to-from)*ease(k));k<1?requestAnimationFrame(f):res(true)};requestAnimationFrame(f)});
+}
+function markDone(){unrolled=true;sd.classList.remove('autopull');sd.classList.add('done');handEl.classList.add('hide')}
+function finishUnroll(){if(unrolled)return;markDone();animateP(1,1400*(1-P)+200).then(ok=>ok&&burst())}
+let dragY=null,startP=0;
+tassel.addEventListener('pointerdown',e=>{if(unrolled||dragY!==null)return;animId++;dragY=e.clientY;startP=P;tassel.setPointerCapture(e.pointerId);handEl.classList.add('hide')});
+tassel.addEventListener('pointermove',e=>{if(dragY===null)return;setP(startP+(e.clientY-dragY)/phPx())});
+// letting go always finishes the opening, so the scroll can never be left part-way
+const up=()=>{if(dragY===null)return;dragY=null;finishUnroll()};
 tassel.addEventListener('pointerup',up);tassel.addEventListener('pointercancel',up);
 tassel.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();finishUnroll()}});
 // auto-pull: when the scroll is mostly on screen, unroll it after a short beat
-const easeIO=k=>k<.5?4*k*k*k:1-(-2*k+2)**3/2;
-function tweenP(to,ms,ease){return new Promise(res=>{const from=P,st=performance.now();const f=t=>{if(dragY!==null)return res();const k=Math.min(1,(t-st)/ms);setP(from+(to-from)*ease(k));k<1?requestAnimationFrame(f):res()};requestAnimationFrame(f)})}
 async function autoPull(){
   if(unrolled||dragY!==null)return;
   sd.classList.add('autopull');
-  await tweenP(.07,420,easeIO);await tweenP(.02,320,easeIO);   // a little tug
-  await tweenP(1,2600,easeIO);                                  // then pull it all the way open
-  sd.classList.remove('autopull');
-  if(!unrolled){unrolled=true;sd.classList.add('done');handEl.classList.add('hide');burst()}
+  const opened=await animateP(.07,420,easeIO)&&await animateP(.02,320,easeIO)   // a little tug
+    &&await animateP(1,2600,easeIO);                                            // then pull it all the way open
+  if(opened&&!unrolled){markDone();burst()}
 }
 // start only once the page has stopped moving (e.g. after the auto-scroll from the hero)
 function whenSettled(cb){let y=scrollY,still=0;const tick=()=>{if(scrollY===y){if(++still>=12)return cb()}else{still=0;y=scrollY}requestAnimationFrame(tick)};requestAnimationFrame(tick)}
